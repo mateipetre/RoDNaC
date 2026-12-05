@@ -29,7 +29,7 @@ The repository is being prepared to include:
 
 ## Dataset
 
-https://huggingface.co/datasets/USERNAME/RoDNaC
+https://huggingface.co/datasets/petrematei/RoDNaC
 
 ## Licensing
 
