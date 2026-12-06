@@ -1,0 +1,81 @@
+{
+  "seed": 42,
+  "models": [
+    "qwen3:8b",
+    "gemma4:e4b",
+    "ministral-3:8b",
+    "llama3.1:8b"
+  ],
+  "ports": [
+    11451,
+    11452
+  ],
+  "allow_mixed_quantization": false,
+  "parallel_requests_per_gpu": 2,
+  "context_tokens": 32768,
+  "output_tokens": {
+    "claim": 6144,
+    "verify": 512,
+    "narrative": 4096
+  },
+  "chunk_bytes": 2400,
+  "overlap_chars": 180,
+  "max_attempts": 2,
+  "request_timeout_seconds": 360,
+  "pilot_articles": 12,
+  "min_articles": 30,
+  "target_articles": 300,
+  "block_size": 6,
+  "min_valid_rate": 0.85,
+  "min_pilot_claim_rate": 0.75,
+  "max_consecutive_failures": 8,
+  "gpu_hours_budget": 48,
+  "wall_hours": 23.5,
+  "claim_stage_hours": 14,
+  "verify_stage_hours": 0,
+  "narrative_stage_hours": 5,
+  "verification_items": 0,
+  "narrative_items": 50,
+  "min_factchecks": 0,
+  "min_aligned_articles": 0,
+  "alignment_threshold": 0.76,
+  "candidate_pool": 6000,
+  "topic_sample": 1000,
+  "embedding_model": "BAAI/bge-m3",
+  "embedding_batch_size": 16,
+  "embedding_chunk_tokens": 768,
+  "embedding_overlap_tokens": 96,
+  "human_articles": 25,
+  "human_claims": 0,
+  "human_clusters": 20,
+  "paths": {
+    "corpus": "input/articles.parquet",
+    "factchecks": null,
+    "taxonomy": "input/taxonomy.json",
+    "output": "runs/nara24_production_20261203_183525_527371112"
+  },
+  "columns": {
+    "id": "publication_id",
+    "text": "text",
+    "url": "url",
+    "domain": "domain",
+    "group": "source_group",
+    "date": "publication_date",
+    "title": "title",
+    "year": "year"
+  },
+  "context_safety_tokens": 24576,
+  "early_human_articles": 25,
+  "human_reviewers": 3,
+  "profile": "nara24",
+  "retry_temperature": 0.1,
+  "production_smoke": false,
+  "external_factchecks": false,
+  "compact_wire": true,
+  "robust_production": true,
+  "initial_output_tokens": {
+    "claim": 3072,
+    "narrative": 2048
+  },
+  "require_model_gpu": true
+}

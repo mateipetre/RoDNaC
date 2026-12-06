@@ -1,0 +1,55 @@
+{
+  "input": {
+    "claims_all_valid.jsonl": "1e776363b876e821b5e024e4137751061c953950f06108ad30fd6e29a6746e91",
+    "claims.jsonl": "2f5b973f3d465e45e31246e76df9021bedf050b1b9b0e59b1c581ceaa54b7116",
+    "articles.jsonl": "396f36ebc3c85202bee6d27152d0010b41190f6c38bc5f6f54ab6590c6fd5830",
+    "claim_annotations.jsonl": "6828758f792d747626d92b8bdbccffb05b17f2af448e6a3c38bab8478f858868",
+    "closed_claim_tasks.jsonl": "fac9ee5ec21058887bbda8a4756fd4d83d608a614e375fe83503d4055c8d25a9",
+    "summary.json": "caabf492dc6a9728e5f1bfd68e1b89dfc7abfda615ff40f5cbfa2b5a816b82b8"
+  },
+  "baseline_config": "13481f70cfd0cac757d5781919a16e2df7c7275c376448584639802456a15176",
+  "taxonomy": "b103a369c8a0d15a5303d9e117d382e5c68b92e5d5c1f033fd983a521615020c",
+  "script": "2ac35e5b74f2e39d3374ad0e5c217db562bc4d2546ea13c3b6641dca99fd7d8c",
+  "nara_code": {
+    "topics.py": "d010a9d8443a3cc5d4af128acfb266b7705dbb243583bc424f6278a92bad4a8b",
+    "early_metrics.py": "73ea54fc6ac95999d6a38d7d66b43774fad0b8725ebf82636af7329bd964d9a3",
+    "backend.py": "93b7008679c0f75b82a3fd542de377f6c0d776771ae81fc142cf8cdef490205f",
+    "import_taxonomy.py": "41b90848c45ebe38fa0bdcbe18039aa25b7911498a82108b81c21d6b60cf26fe",
+    "__init__.py": "9306bc530548df8e5b63cec0479da0a98b684ccc3988d88897aeca60f191979b",
+    "run.py": "bf20e781bdd666cbc7960f41bdb8f7724d1989976d0f4cbaf058759a02420e06",
+    "smoke.py": "3418d2ccc9bdb210e29a10ff23fa03ad1e61b5d56bdbb0bf7716683d871b4d05",
+    "report.py": "871219cd13868f8b6e3a7fab45ad57909236cfbdd2792ec03e5a68319bb63dee",
+    "data.py": "57529921815aa925592e3737c76b505e19367bbf50f869a3a28fed34d8d0c2af",
+    "monitor24.py": "58303701c61c5aee186ab05e3e106ac13d6569f681cf312e8225334fe31e4c59",
+    "core.py": "0eed5f6d68d124c623e78ac5ee6ddd1edc95c08c1528b59f635222ea51d8590f",
+    "human.py": "e4a250520be2c297e28e9a014c5bc6e6ecf2353c4dcab18eb833ddc8fab8be73",
+    "prompts.py": "a5e37b9ed0f1a9c40dc5061525953342de4c37d778ae5f0e210a699e1d422320",
+    "compact.py": "7b42da8c88411e95e3b62b97d578ba5223a1c5860a111025da12bc4c6f02137d",
+    "monitor.py": "569b38e09848a9474af0c0e18301d9b3720573a3a8ef70bfdafbbeb3dbbcf96f",
+    "robust.py": "1859422ebb663a22900223533ac28ce7909eae7f4148a0722ab7947e6c19270e",
+    "resources.py": "f18c2e12df63cc8d70c5215c03aac1229dc3878f55b938c6b76da4b2f50d6414",
+    "collect_candidates.py": "26506738a0cb6fcd437f3a93dc50a4d975306c54da175de6660c4839365efdf0"
+  },
+  "packages": {
+    "numpy": "2.2.6",
+    "torch": "2.15.0",
+    "sentence-transformers": "5.7.0",
+    "umap-learn": "0.6.0",
+    "hdbscan": "0.8.44",
+    "bertopic": "0.17.4",
+    "gensim": "4.4.0",
+    "scikit-learn": "1.9.1"
+  },
+  "candidate_limit": 25,
+  "cohort": "maximal_audited",
+  "analysis_mode": "deadline_primary_only",
+  "sensitivity_refits": "not_run",
+  "seed": 42,
+  "cluster_primary": {
+    "min_cluster_size": 5,
+    "min_samples": 3,
+    "neighbors": 15,
+    "dimensions": 10
+  },
+  "dedup": "article + normalized wording + stance"
+}

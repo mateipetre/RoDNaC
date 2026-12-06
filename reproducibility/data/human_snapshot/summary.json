@@ -1,0 +1,26 @@
+{
+  "dataset_fingerprint": "sha256:2bba3fbd85752f2251d1c1ddf3168c1bb7140898d7343288bcd5b4ad780dfc5a",
+  "instances": 200,
+  "evaluators": 2,
+  "articles": 25,
+  "annotation_records": 4347,
+  "output_status": {
+    "valid": 117,
+    "invalid": 83
+  },
+  "gold_inventory_sizes": [
+    909,
+    866
+  ],
+  "focal_verdict_pairs": 200,
+  "focal_text_article_distinct": 195,
+  "both_evaluators_recorded_source": 157,
+  "at_least_one_recorded_source": 173,
+  "source_references": 437,
+  "key_supplied": true,
+  "notes": [
+    "Linear weighted Cohen kappa for 0/1/2; N/A excluded pairwise. Nominal kappa for individual claim status and factual verdict. Undefined kappa exported blank.",
+    "Sources are transcribed from evaluators, not independently verified. Gold IDs are evaluator-local; no adjudicated precision/recall/F1 computed.",
+    "Multiple outputs per article are dependent. No significance inference assuming 200 independent articles."
+  ]
+}

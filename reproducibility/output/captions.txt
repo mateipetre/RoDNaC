@@ -1,0 +1,21 @@
+Table 1. Publication-level corpus composition and year availability.
+Groups describe editorial focus, not veracity. Fact-checking domains are included in specialised and other sources.
+
+Table 2. Structural validity on the matched article cohort.
+Each condition: 2,226 terminal article-level tasks; exact paired McNemar tests, Holm correction across four models. Structural validity is not semantic accuracy.
+
+Table 3. Exploratory BERTopic results on the annotated subset.
+Same 2,242 articles; HDBSCAN minimum cluster size 30. Single seed; lexical preprocessing limitations. The baseline uses BGE-M3, not the earlier MiniLM model.
+
+Table 4. Human agreement for focal claims and complete outputs.
+Linear-weighted Cohen’s κ for ordinal 0/1/2 ratings. N/A excluded pairwise; — denotes undefined κ. The 200 outputs originate from 25 articles.
+
+Table 5. Evaluator-specific reference coverage by model.
+Mean of 50 output-level coverage ratios per model. Lenient = correct or partial matches; strict = correct only. Includes recoverable claims from invalid outputs; not adjudicated recall.
+
+Table 6. Human focal-claim factual verdicts.
+Nominal Cohen’s κ = 0.561; exact agreement 74.50%. Verdicts are evaluator-reported, not independently adjudicated or necessarily matched to published fact-checks.
+
+Figure 1. Annual distribution of RoDNaC publications with available year metadata, by editorial source group (n = 1,005,323; 2026 is an incomplete year).
+
+Figure 2. Individual claim-review outcomes for each human evaluator (4,347 claim records per evaluator, including recoverable records from structurally invalid outputs).

@@ -1,0 +1,7 @@
+-r requirements.txt
+sentence-transformers>=3
+umap-learn>=0.5
+hdbscan>=0.8
+spacy>=3.7
+bertopic>=0.16
+lexical-diversity>=0.1

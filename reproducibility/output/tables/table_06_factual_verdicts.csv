@@ -1,0 +1,7 @@
+﻿Verdict,E01,E02,Exact agreement
+Supported,110,129,96
+Refuted,3,2,2
+Misleading,2,9,2
+Insufficient evidence,47,28,20
+Not checkable,38,32,29
+Total,200,200,149

@@ -1,0 +1,210 @@
+{
+  "corpus": {
+    "raw_captures_reported_in_original_pdf": 4873633,
+    "publications": 4366020,
+    "canonical_records": 4357593,
+    "domains": 92,
+    "editorial_categories": 16,
+    "with_year": 1005323,
+    "missing_year": 3360697,
+    "no_period_collection": 3166035,
+    "missing_year_from_no_period_share": 0.9420768965485433,
+    "year_availability_excluding_no_period": 0.8377796389121531,
+    "general_interest_medians": {
+      "median_all_chars": "1282.0",
+      "median_dated_chars": "3058.0",
+      "median_undated_chars": "1107.0"
+    },
+    "factcheck_domain_counts": {
+      "factual.ro": 815,
+      "veridica.ro": 276,
+      "misreport.ro": 34
+    }
+  },
+  "annotation": {
+    "planned_claim_tasks": 33600,
+    "started_claim_tasks": 17882,
+    "claim_calls": 57149,
+    "balanced_valid": 10861,
+    "balanced_one_valid": 4917,
+    "balanced_few_valid": 5944,
+    "annotated_sample_general_interest": 1121,
+    "annotated_sample_specialised_other": 1121,
+    "annotated_sample_with_year": 1910,
+    "annotated_sample_missing_year": 332,
+    "all_tasks": 35200,
+    "all_attempts": 59769,
+    "metadata": 76,
+    "all_terminal_claim_tasks": 17862,
+    "closed_claim_tasks": 17808,
+    "valid_claim_tasks_all": 10901,
+    "claim_annotations": 208494,
+    "claim_annotations_closed": 207452,
+    "claims_all_valid": 154481,
+    "claims": 153642,
+    "articles": 2242,
+    "quarantine_terminal_tasks": 0,
+    "pending_claim_tasks": 15738,
+    "partial_claim_records": 212409,
+    "narrative_tasks_legacy": 1600,
+    "narrative_annotations_legacy": 1301,
+    "verification_tasks_legacy": 0,
+    "context_coverage": 17862,
+    "article_manifest": 4200,
+    "articles_with_valid_outputs": 2242,
+    "closed_articles": 2226,
+    "common_valid_articles": 121,
+    "raw_terminal_tasks": 17862,
+    "valid_tasks": 10901,
+    "claims_closed": 153642,
+    "saved_attempts": 59769,
+    "audit": {
+      "input_claims": 154481,
+      "included_claims": 154470,
+      "excluded_claims": 11,
+      "exclusion_reasons": {
+        "empty_or_invalid_normalised_claim": 11
+      },
+      "representatives": 151741,
+      "articles": 2242,
+      "mode": "deadline_primary_only"
+    },
+    "valid_context_modes": {
+      "full_article": 2725,
+      "segmented_full_coverage": 8176
+    },
+    "claim_types": {
+      "causal": 2449,
+      "factual": 153963,
+      "opinion": 46967,
+      "predictive": 5115
+    },
+    "publisher_stance": {
+      "disputes": 1009,
+      "endorses": 5809,
+      "reports": 199344,
+      "unclear": 2332
+    },
+    "checkworthiness": {
+      "high": 158116,
+      "low": 4447,
+      "medium": 45157,
+      "not_checkable": 774
+    },
+    "model_metadata": {
+      "qwen3:8b": {
+        "quantisation": "Q4_K_M",
+        "format": "gguf",
+        "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41"
+      },
+      "gemma4:e4b": {
+        "quantisation": "Q4_K_M",
+        "format": "gguf",
+        "digest": "dc35e8d9c6061baa6f0fa870975ab6932e2542b579b13ea0f199fa4bb7300c9c"
+      },
+      "ministral-3:8b": {
+        "quantisation": "Q4_K_M",
+        "format": "gguf",
+        "digest": "1922accd5827ebe6829e536369195db25eaf664528dc66206d646ea3bb386b71"
+      },
+      "llama3.1:8b": {
+        "quantisation": "Q4_K_M",
+        "format": "gguf",
+        "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+      }
+    }
+  },
+  "human": {
+    "dataset_fingerprint": "sha256:2bba3fbd85752f2251d1c1ddf3168c1bb7140898d7343288bcd5b4ad780dfc5a",
+    "instances": 200,
+    "evaluators": 2,
+    "articles": 25,
+    "annotation_records": 4347,
+    "output_status": {
+      "valid": 117,
+      "invalid": 83
+    },
+    "gold_inventory_sizes": [
+      909,
+      866
+    ],
+    "focal_verdict_pairs": 200,
+    "focal_text_article_distinct": 195,
+    "both_evaluators_recorded_source": 157,
+    "at_least_one_recorded_source": 173,
+    "source_references": 437,
+    "key_supplied": true,
+    "notes": [
+      "Linear weighted Cohen kappa for 0/1/2; N/A excluded pairwise. Nominal kappa for individual claim status and factual verdict. Undefined kappa exported blank.",
+      "Sources are transcribed from evaluators, not independently verified. Gold IDs are evaluator-local; no adjudicated precision/recall/F1 computed.",
+      "Multiple outputs per article are dependent. No significance inference assuming 200 independent articles."
+    ]
+  },
+  "claim_status": {
+    "group": "all",
+    "n": "4347",
+    "agreement": "0.6215780998389694",
+    "kappa": "0.30129482183631817",
+    "e01_partial": "2180",
+    "e01_incorrect": "264",
+    "e01_correct": "1903",
+    "e02_partial": "3460",
+    "e02_incorrect": "347",
+    "e02_correct": "540"
+  },
+  "factual_verdict": {
+    "group": "all",
+    "n": "200",
+    "agreement": "0.745",
+    "kappa": "0.5613657865313495",
+    "e01_supported": "110",
+    "e01_not_checkable": "38",
+    "e01_insufficient_evidence": "47",
+    "e01_refuted": "3",
+    "e01_misleading": "2",
+    "e02_supported": "129",
+    "e02_not_checkable": "32",
+    "e02_insufficient_evidence": "28",
+    "e02_misleading": "9",
+    "e02_refuted": "2"
+  },
+  "model_overlap_prompt": [
+    {
+      "evaluator": "E01",
+      "variant": "few_shot",
+      "pairs": "150",
+      "nonempty_union_pairs": "150",
+      "mean_jaccard": "0.5381394650266961",
+      "median_jaccard": "0.6387362637362637"
+    },
+    {
+      "evaluator": "E01",
+      "variant": "one_shot",
+      "pairs": "150",
+      "nonempty_union_pairs": "150",
+      "mean_jaccard": "0.6104943687303408",
+      "median_jaccard": "0.7727272727272727"
+    },
+    {
+      "evaluator": "E02",
+      "variant": "few_shot",
+      "pairs": "150",
+      "nonempty_union_pairs": "150",
+      "mean_jaccard": "0.5181655726734816",
+      "median_jaccard": "0.6286721504112809"
+    },
+    {
+      "evaluator": "E02",
+      "variant": "one_shot",
+      "pairs": "150",
+      "nonempty_union_pairs": "150",
+      "mean_jaccard": "0.5963799934533115",
+      "median_jaccard": "0.6826654240447344"
+    }
+  ],
+  "notes": [
+    "Raw capture total is reported in the submitted PDF; raw crawl files not supplied locally.",
+    "Counts from different units are kept separate.",
+    "No automatic fact-check verification or narrative synthesis is performed."
+  ]
+}

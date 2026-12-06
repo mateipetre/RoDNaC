@@ -1,0 +1,11 @@
+{
+  "input_claims": 154481,
+  "included_claims": 154470,
+  "excluded_claims": 11,
+  "exclusion_reasons": {
+    "empty_or_invalid_normalised_claim": 11
+  },
+  "representatives": 151741,
+  "articles": 2242,
+  "mode": "deadline_primary_only"
+}

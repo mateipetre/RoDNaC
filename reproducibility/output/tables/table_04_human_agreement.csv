@@ -1,0 +1,8 @@
+﻿Criterion,Focal n,Focal agree.,Focal κ,Whole n,Whole agree.,Whole κ
+Claim correctness,200,80.00%,0.602,200,62.00%,0.502
+Normalisation,200,80.50%,0.507,200,72.50%,0.247
+Evidence grounding,200,79.00%,0.530,200,67.00%,0.090
+Publisher stance,199,80.40%,0.538,200,67.00%,0.373
+Checkworthiness,200,63.00%,0.503,200,73.00%,0.430
+Entity framing,14,100.00%,—,47,93.62%,0.000
+Framing markers,200,98.00%,0.944,200,71.50%,0.567

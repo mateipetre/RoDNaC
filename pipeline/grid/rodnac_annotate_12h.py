@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""RoDNaC time-bounded four-family annotation, two Ollama/H100 servers.
+
+Research notes: candidate-level (one atomic claim per candidate), NOT entire-article coverage.
+No retrieval-based fact checking. Weak keyword areas are sampling aids, NOT gold labels.
+Resume is safe ONLY with unchanged input selection, prompt/schema/config and model digests.
+"""
+from __future__ import annotations
+import argparse, concurrent.futures, hashlib, json, time, os, threading
+from pathlib import Path
+from collections import Counter
+import requests
+
+LABELS = ['reliable','misleading','false_claim','conspiracy','propaganda','synthetic_ai_misinformation']
+MODELS = ['qwen3:8b','gemma4:e4b','ministral-3:8b','llama3.1:8b']
+TECHNIQUES=['loaded_language','name_calling','scapegoating','fear_appeal','polarisation','hidden_coordinator_claim','other']
+AREAS=['eu_foreign_policy','global_conflicts','elections_democracy','economy_inflation','trust_institutions','conspiracy_elites','national_identity','migration']
+PROTO='rodnac_v4_four_family_2026_11'
+SCHEMA={'type':'object','properties':{
+ 'is_atomic_checkable_claim':{'type':'boolean'},
+ 'claim_checkability':{'type':'string','enum':['checkable','non_checkable','context_insufficient']},
+ 'normalised_claim':{'type':'string'}, 'evidence_quote':{'type':'string'},
+ 'claim_attribution':{'type':'string'},'actors':{'type':'string'},
+ 'alleged_mechanism':{'type':'string'},'interpretative_frame':{'type':'string'},'consequence':{'type':'string'},
+ 'stance':{'type':'string','enum':['asserts','reports_attributed','denies','questions','uncertain']},
+ 'verification_status':{'type':'string','enum':['not_checked','supported','refuted','mixed','insufficient_evidence']},
+ 'label_hypotheses':{'type':'object','properties':{k:{'type':['boolean','null']} for k in LABELS},'required':LABELS},
+ 'label_rationales':{'type':'object','properties':{k:{'type':'string'} for k in LABELS},'required':LABELS},
+ 'rhetorical_techniques':{'type':'array','items':{'type':'string','enum':TECHNIQUES}},
+ 'rhetorical_evidence_spans':{'type':'array','items':{'type':'string'}},
+ 'external_evidence_needed':{'type':'boolean'},'external_evidence_url':{'type':'string'},
+ 'confidence_in_extraction':{'type':'number'},'confidence_in_label_hypotheses':{'type':'number'},
+ 'abstain':{'type':'boolean'},'uncertainty_reason':{'type':'string'},
+ 'narrative_summary':{'type':'string'}, 'narrative_area':{'type':'string','enum':AREAS+['other','uncertain']}
+}}
+SCHEMA['required']=list(SCHEMA['properties'])
+SYSTEM='''You are a careful Romanian-language academic annotator.
+Think carefully internally, but provide ONLY concise structured JSON decisions and evidence.
+1. Extract exactly ONE atomic claim from the Romanian excerpt. A claim can be
+checkable even when its truth is currently unknown. Do not combine assertions.
+Distinguish author assertion, attributed speech, denials, questions. If anaphora
+or missing context prevents faithful extraction, abstain and mark context_insufficient.
+2. evidence_quote MUST be an EXACT continuous substring of the excerpt, never corrected.
+Keep actor, causal mechanism, framing and consequence separate. Do not hallucinate.
+3. The six poster labels are non-exclusive THREE-VALUED hypotheses: true/false/null.
+For reliable and false_claim use null unless INDEPENDENT external evidence is
+explicitly supplied (none is supplied here). Misleading is normally null in a
+context-free excerpt. No invented external URLs. AI provenance unknown => null.
+4. Detect OBSERVABLE rhetoric: polarisation, loaded language, name-calling,
+scapegoating, fear appeals, covert coordination. Set propaganda or conspiracy
+true only as explicitly grounded DISCOURSE HYPOTHESIS with exact evidence spans;
+not as factual falsehood or definitive intent. Do not treat criticism alone as
+propaganda or conspiracy. Use false if evidence clearly absent and null if uncertain.
+5. Describe plausible narrative as actor, asserted causal mechanism and frame;
+return other/uncertain if no grounded narrative. Topic proximity is NOT
+narrative equivalence. Explain uncertain outcomes, abstain when needed.
+6. Confidence numbers are subjective uncertainty signals, NOT calibrated
+probabilities. Respond in valid JSON following the supplied schema.'''
+
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--root', type=Path, default=Path.home()/'rodnac')
+    p.add_argument('--input', type=Path, default=None, help='Curated Parquet or CSV; if omitted, use candidate_parts with explicit --index-fallback')
+    p.add_argument('--index-fallback', action='store_true', help='Explicitly allow weak area selection from full-corpus candidate index')
+    p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--n', type=int, default=12000, help='Maximum distinct claims, shared by all four models')
+    p.add_argument('--sample-pool', type=int, default=150000, help='Candidate-index hash pool for stratification; not the full corpus')
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--max-hours', type=float, default=10.9, help='New requests stop after this many hours; independent of SLURM time')
+    p.add_argument('--servers', default='http://127.0.0.1:11434,http://127.0.0.1:11435')
+    p.add_argument('--timeout', type=int, default=210)
+    p.add_argument('--max-output', type=int, default=1200)
+    p.add_argument('--num-ctx', type=int, default=4096)
+    p.add_argument('--excerpt-chars', type=int, default=1800)
+    p.add_argument('--batch', type=int, default=32, help='Per-model chunk, alternating on same GPU')
+    p.add_argument('--checkpoint-minutes', type=int, default=20)
+    p.add_argument('--max-consecutive-errors', type=int, default=8)
+    p.add_argument('--dry-run', action='store_true')
+    p.add_argument('--think', action='store_true')
+    return p.parse_args()
+
+WEAK_TERMS = {
+  'eu_foreign_policy':['uniunea european','bruxell','nato','sancțiun','politic extern'],
+  'global_conflicts':['ucrain','războ','razbo','gaza','palestin','israel','sudan','genocid'],
+  'elections_democracy':['aleger','electoral','prezidențial','vot','candidat'],
+  'economy_inflation':['inflaț','inflati','preț','pretur','salari','deficit'],
+  'trust_institutions':['justiț','guvern','parlament','corupț','instituți'],
+  'conspiracy_elites':['conspiraț','ocult','statul paralel','elita global'],
+  'national_identity':['identitat','patriot','suveran','tradiți','național'],
+  'migration':['migra','imigra','refugiat','diaspor','azil']
+}
+
+def weak_area(text):
+    text=str(text).lower()
+    scores={area:sum(term in text for term in stems) for area,stems in WEAK_TERMS.items()}
+    return max(scores,key=scores.get) if max(scores.values())>0 else 'unknown'
+
+def selected_digest(df):
+    h=hashlib.sha256()
+    for row in df.itertuples(index=False):
+        h.update(str(row.claim_id).encode()); h.update(b'\0')
+        h.update(hashlib.sha256(str(row.candidate_claim).encode()).digest())
+    return h.hexdigest()
+
+def sample_candidates(a, out):
+    import duckdb, pandas as pd
+    saved=out/'selected_claims.parquet'
+    if saved.is_file():
+        print('RESUME: Loading frozen selection:',saved,flush=True)
+        df=pd.read_parquet(saved)
+        if len(df)>a.n:
+            raise ValueError('Stored selection is longer than --n; do not change configuration when resuming')
+        return df, 'frozen_previous_selection'
+    db=duckdb.connect()
+    db.execute("SET memory_limit='4GB'"); db.execute('SET threads=4')
+    if a.input:
+        path=a.input.expanduser().resolve()
+        if not path.is_file(): raise FileNotFoundError(path)
+        print('Using curated input:',path,flush=True)
+        if path.suffix.lower()=='.csv':
+            df=pd.read_csv(path)
+        elif path.suffix.lower()=='.parquet':
+            df=db.execute('SELECT * FROM read_parquet(?)',[str(path)]).df()
+        else: raise ValueError('Input must be CSV or Parquet')
+        selection_type='curated_input'
+    else:
+        if not a.index_fallback:
+            raise RuntimeError('Specify --input for research-grade selection or --index-fallback for exploratory, weak-keyword stratification')
+        parts=a.root/'results/nara/unified/full_corpus/candidate_parts'
+        paths=sorted(parts.glob('part_*.parquet'))
+        if not paths:raise FileNotFoundError('No part_*.parquet in '+str(parts))
+        print(f'WARNING: Using weak keyword screening from {len(paths)} index parts. No representativeness claim.',flush=True)
+        df=db.execute('SELECT * FROM read_parquet(?) ORDER BY hash(claim_id, ?) LIMIT ?',
+                      [[str(p) for p in paths],a.seed,a.sample_pool]).df()
+        selection_type='weak_index_fallback'
+        df['macro_area_id']=df['candidate_claim'].map(weak_area)
+    db.close()
+    if not {'claim_id','candidate_claim'}.issubset(df.columns):
+        raise ValueError('Input must contain claim_id and candidate_claim')
+    for col in ['publication_id','grp','source_domain','year','macro_area_id','macro_top1']:
+        if col not in df.columns:df[col]=None
+    df=df.dropna(subset=['claim_id','candidate_claim']).copy()
+    df['claim_id']=df['claim_id'].astype('string').str.strip()
+    df['candidate_claim']=df['candidate_claim'].astype('string').str.strip()
+    df=df[df['candidate_claim'].str.len().between(25,4000)].copy()
+    df=df.drop_duplicates('claim_id')
+    df['strat_area']=df['macro_area_id'].astype('string').fillna(df['macro_top1'].astype('string')).fillna('unknown').astype(str)
+    df['strat_grp']=df['grp'].astype('string').fillna('unknown').astype(str)
+    df['strat_year']=df['year'].astype('string').fillna('unknown').astype(str)
+    # A single publication contributes at most one candidate when a usable publication ID exists.
+    # This is a diversity constraint, NOT evidence of full-document annotation.
+    pub=df['publication_id'].astype('string')
+    df['_pubkey']=pub.where(pub.notna() & pub.str.len().gt(0), 'claim:'+df['claim_id'])
+    df=df.sample(frac=1,random_state=a.seed).drop_duplicates('_pubkey')
+    df=df.drop(columns=['_pubkey'])
+    # Round-robin area × group × year. This is a balanced *working sample*, NOT a population-proportional estimate.
+    df['_rank']=df.groupby(['strat_area','strat_grp','strat_year'],dropna=False).cumcount()
+    df=df.sort_values(['_rank','strat_area','strat_grp','strat_year','claim_id'])
+    # Prefer candidates assigned to a macro-area; use unknown only if necessary to fill quota.
+    known=df[df['strat_area'].isin(AREAS)].drop(columns=['_rank'])
+    unknown=df[~df['strat_area'].isin(AREAS)].drop(columns=['_rank'])
+    known_target=min(len(known),a.n)
+    selected=known.head(known_target)
+    left=a.n-len(selected)
+    if left>0:
+        selected=pd.concat([selected,unknown.head(left)],ignore_index=True)
+    if len(selected)<a.n:
+        print(f'WARNING: available {len(selected)} distinct publications, requested {a.n}',flush=True)
+    print('Selection areas:',selected['strat_area'].value_counts().to_dict(),flush=True)
+    print('Distinct publications:',selected['publication_id'].nunique(dropna=True),'claims:',len(selected),flush=True)
+    selected.to_parquet(saved,index=False)
+    return selected,selection_type
+
+def call_model(server,model,excerpt,a):
+ prompt=('One example: "Toți hoții au prăduit țara" may be loaded rhetoric, '
+         'but is not proved false. A political attribution is not endorsement. '
+         'Return one atomic claim with exact evidence.\n\n'
+         'EXACT ROMANIAN EXCERPT:\n'+excerpt)
+ payload={'model':model,'messages':[{'role':'system','content':SYSTEM},
+                                    {'role':'user','content':prompt}],
+          'format':SCHEMA,'stream':False,'think':a.think,
+          'options':{'temperature':0,'num_ctx':a.num_ctx,'num_predict':a.max_output},'keep_alive':'10m'}
+ r=requests.post(server.rstrip('/')+'/api/chat',json=payload,timeout=(15,a.timeout))
+ if r.status_code!=200: raise RuntimeError(f'HTTP {r.status_code}: {r.text[:300]}')
+ body=r.json()
+ if not body.get('done') or body.get('done_reason')=='length': raise ValueError('Incomplete / length-truncated response')
+ ans=json.loads(body.get('message',{}).get('content',''))
+ if not isinstance(ans,dict):raise ValueError('Annotation is not a JSON object')
+ missing=[k for k in SCHEMA['required'] if k not in ans]
+ if missing:raise ValueError(f'Missing fields: {missing}')
+ if set(ans.get('label_hypotheses',{})) != set(LABELS):raise ValueError('Taxonomy labels incomplete')
+ if set(ans.get('label_rationales',{})) != set(LABELS):raise ValueError('Rationales incomplete')
+ if ans['verification_status'] in ('supported','refuted','mixed'):
+  raise ValueError('Unsupported factual verification status: no external evidence supplied')
+ if any(ans['label_hypotheses'].get(k) is True for k in ('reliable','false_claim','misleading','synthetic_ai_misinformation')):
+  raise ValueError('Unsupported factual/provenance label without independent evidence')
+ spans=ans.get('rhetorical_evidence_spans',[])
+ if not isinstance(spans,list):raise ValueError('Invalid evidence spans')
+ exact=bool(ans.get('evidence_quote') and ans['evidence_quote'] in excerpt)
+ span_exact=all(isinstance(s,str) and s and s in excerpt for s in spans)
+ if not exact and not ans.get('abstain'):raise ValueError('Non-exact evidence_quote without abstention')
+ if not span_exact:raise ValueError('Rhetorical evidence not exact')
+ if (ans['label_hypotheses'].get('propaganda') is True or
+     ans['label_hypotheses'].get('conspiracy') is True) and not spans:
+  raise ValueError('Positive rhetoric label without grounded span')
+ return ans,{'evidence_exact':exact,'rhetorical_spans_exact':span_exact,
+             'eval_count':body.get('eval_count'),
+             'eval_duration_s':round((body.get('eval_duration') or 0)/1e9,2),
+             'load_duration_s':round((body.get('load_duration') or 0)/1e9,2)}
+
+
+
+def read_success(path):
+    done=set()
+    if not path.exists():return done
+    with path.open(encoding='utf-8',errors='replace') as f:
+        for line in f:
+            try:
+                r=json.loads(line)
+                if r.get('protocol')==PROTO and r.get('status')=='ok':done.add(str(r['claim_id']))
+            except (ValueError,KeyError):pass
+    return done
+
+def atomic_json(path,payload):
+    tmp=path.with_name(path.name+'.tmp')
+    tmp.write_text(json.dumps(payload,indent=2,ensure_ascii=False),encoding='utf-8')
+    os.replace(tmp,path)
+
+def run_lane(models,server,selected,a,out,deadline):
+    # Alternating model blocks avoids the old problem where a slow first model
+    # consumes the whole wall-time budget before the second model gets any claims.
+    status={m:{'ok':0,'errors':0,'streak':0,'disabled':False} for m in models}
+    completed={m:read_success(out/'logs'/(m.replace(':','_')+'.jsonl')) for m in models}
+    for m in models:
+        print(f'RESUME {m}: {len(completed[m])} already successful',flush=True)
+    rows=list(selected.itertuples(index=False))
+    for start in range(0,len(rows),a.batch):
+        if time.monotonic()>=deadline:break
+        batch=rows[start:start+a.batch]
+        for model in models:
+            if time.monotonic()>=deadline:break
+            if status[model]['disabled']:continue
+            log=out/'logs'/(model.replace(':','_')+'.jsonl')
+            with log.open('a',encoding='utf-8') as f:
+                for row in batch:
+                    if time.monotonic()>=deadline:break
+                    if str(row.claim_id) in completed[model]:continue
+                    excerpt=str(row.candidate_claim)[:a.excerpt_chars]
+                    rec={'protocol':PROTO,'model':model,'variant':'one_shot',
+                         'claim_id':str(row.claim_id),'publication_id':str(row.publication_id),
+                         'macro_area_id':str(row.strat_area),'grp':str(row.strat_grp),
+                         'source_domain':str(row.source_domain),'year':str(row.year),
+                         'excerpt_sha256':hashlib.sha256(excerpt.encode()).hexdigest()}
+                    start_call=time.monotonic()
+                    try:
+                        ann,metrics=call_model(server,model,excerpt,a)
+                        rec.update(status='ok',annotation=ann,**metrics)
+                        completed[model].add(str(row.claim_id))
+                        status[model]['ok']+=1;status[model]['streak']=0
+                    except Exception as exc:
+                        rec.update(status='error',error=repr(exc)[:900])
+                        status[model]['errors']+=1;status[model]['streak']+=1
+                    rec['elapsed_s']=round(time.monotonic()-start_call,2)
+                    f.write(json.dumps(rec,ensure_ascii=False)+'\n');f.flush()
+                    if status[model]['ok']+status[model]['errors']<=5 or (status[model]['ok']+status[model]['errors'])%25==0:
+                        print(f'{model}: +{status[model]["ok"]} ok / +{status[model]["errors"]} errors | last={rec["elapsed_s"]}s',flush=True)
+                    if status[model]['streak']>=a.max_consecutive_errors:
+                        print(f'ERROR CIRCUIT BREAKER: {model} after {status[model]["streak"]} consecutive errors; review logs',flush=True)
+                        status[model]['disabled']=True
+                        break
+    return status
+
+def export_snapshot(out,selected,models):
+    import pandas as pd
+    entries=[]; attempts=[]
+    for model in models:
+        path=out/'logs'/(model.replace(':','_')+'.jsonl')
+        if not path.exists():continue
+        for line in path.read_text(encoding='utf-8',errors='replace').splitlines():
+            try:r=json.loads(line)
+            except ValueError:continue
+            if r.get('protocol')!=PROTO:continue
+            attempts.append({k:r.get(k) for k in ['claim_id','model','status','elapsed_s','error','eval_count','eval_duration_s']})
+            if r.get('status')!='ok':continue
+            ann=r.get('annotation') or {}
+            item={k:r.get(k) for k in ['claim_id','publication_id','model','variant','macro_area_id','grp','source_domain','year','evidence_exact','rhetorical_spans_exact','elapsed_s','eval_count','eval_duration_s']}
+            for k in ['normalised_claim','evidence_quote','claim_attribution','actors','alleged_mechanism','interpretative_frame','consequence','stance','claim_checkability','verification_status','narrative_summary','narrative_area','abstain','uncertainty_reason','confidence_in_extraction','confidence_in_label_hypotheses']:
+                item[k]=ann.get(k)
+            item.update({k:(ann.get('label_hypotheses') or {}).get(k) for k in LABELS})
+            for k in ['label_rationales','rhetorical_techniques','rhetorical_evidence_spans']:
+                item[k+'_json']=json.dumps(ann.get(k),ensure_ascii=False)
+            entries.append(item)
+    ann=pd.DataFrame(entries)
+    if not ann.empty:
+        ann=ann.drop_duplicates(['claim_id','model','variant'],keep='last')
+        # Atomic replacement so copied output is not half-written.
+        temp=out/'annotations_model_level_unverified.parquet.tmp'
+        ann.to_parquet(temp,index=False);os.replace(temp,out/'annotations_model_level_unverified.parquet')
+        temp=out/'annotations_model_level_unverified.csv.tmp'
+        ann.to_csv(temp,index=False,encoding='utf-8-sig');os.replace(temp,out/'annotations_model_level_unverified.csv')
+    if attempts:
+        df=pd.DataFrame(attempts)
+        temp=out/'attempts_diagnostics.csv.tmp'
+        df.to_csv(temp,index=False);os.replace(temp,out/'attempts_diagnostics.csv')
+    cov=[]
+    for m in models:
+        got=int((ann.model==m).sum()) if not ann.empty else 0
+        cov.append({'model':m,'expected':len(selected),'completed_ok':got,'completion_rate':round(got/len(selected),5) if len(selected) else 0})
+    pd.DataFrame(cov).to_csv(out/'coverage.csv',index=False)
+    print('CHECKPOINT:',len(ann),'successful model-claim pairs; four-way overlap:',
+          int(ann.groupby('claim_id').model.nunique().eq(4).sum()) if not ann.empty else 0,flush=True)
+    return cov
+
+def main():
+    a=parse_args();a.root=a.root.expanduser().resolve();a.output=a.output.expanduser().resolve()
+    if not (1<=a.n<=200000):raise ValueError('--n out of range')
+    if a.batch<1 or a.batch>512:raise ValueError('--batch must be 1..512')
+    a.output.mkdir(parents=True,exist_ok=True)
+    (a.output/'logs').mkdir(exist_ok=True)
+    selected,source_kind=sample_candidates(a,a.output)
+    sha=selected_digest(selected)
+    manifest_path=a.output/'run_manifest.json'
+    models=MODELS[:]
+    manifest={'protocol':PROTO,'models':models,'model_digests':{},'selection_kind':source_kind,
+              'selection_sha256':sha,'selection_size':len(selected),'input':str(a.input) if a.input else None,
+              'requested_n':a.n,'seed':a.seed,'batch':a.batch,'sample_pool':a.sample_pool,
+              'max_hours':a.max_hours,'timeout':a.timeout,'max_output':a.max_output,
+              'num_ctx':a.num_ctx,'think':a.think,'excerpt_chars':a.excerpt_chars,
+              'system_prompt_sha256':hashlib.sha256(SYSTEM.encode()).hexdigest(),
+              'schema_sha256':hashlib.sha256(json.dumps(SCHEMA,sort_keys=True).encode()).hexdigest(),
+              'annotation_is_unverified':True}
+    comparable=['models','selection_sha256','selection_size','seed','batch','timeout','max_output','num_ctx','think','excerpt_chars','system_prompt_sha256','schema_sha256']
+    if manifest_path.exists():
+        existing=json.loads(manifest_path.read_text(encoding='utf-8'))
+        differences=[k for k in comparable if existing.get(k)!=manifest.get(k)]
+        if differences:raise RuntimeError('Unsafe resume: configuration differs on '+str(differences)+'; choose a NEW --output')
+    print('Selection:',len(selected),'source:',source_kind,'digest:',sha[:16],flush=True)
+    if a.dry_run:
+        print('DRY RUN complete (no Ollama needed, no requests).',flush=True)
+        return
+    endpoints=[x.strip() for x in a.servers.split(',')]
+    if len(endpoints)!=2:raise ValueError('Expected exactly two server URLs')
+    for ix,port in enumerate(endpoints):
+        rsp=requests.get(port+'/api/tags',timeout=20);rsp.raise_for_status()
+        tags={m['name']:m.get('digest') for m in rsp.json()['models']}
+        missing=set(models)-set(tags)
+        if missing:raise RuntimeError('Models missing on '+port+': '+str(sorted(missing)))
+        if ix==0:
+            manifest['model_digests']={m:tags[m] for m in models}
+        else:
+            mismatched=[m for m in models if tags[m]!=manifest['model_digests'][m]]
+            if mismatched:raise RuntimeError('Different model digests between servers: '+str(mismatched))
+    if manifest_path.exists():
+        prev=json.loads(manifest_path.read_text(encoding='utf-8'))
+        if prev.get('model_digests') and prev['model_digests']!=manifest['model_digests']:
+            raise RuntimeError('Unsafe resume: Ollama model digests changed; use a fresh --output')
+    else:atomic_json(manifest_path,manifest)
+    deadline=time.monotonic()+a.max_hours*3600
+    print('ANNOTATION START | time budget h:',a.max_hours,'| model-claim maximum:',len(selected)*4,flush=True)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            futures=[pool.submit(run_lane,models[:2],endpoints[0],selected,a,a.output,deadline),
+                     pool.submit(run_lane,models[2:],endpoints[1],selected,a,a.output,deadline)]
+            active=set(futures)
+            while active:
+                done,active=concurrent.futures.wait(active,timeout=a.checkpoint_minutes*60,
+                                                     return_when=concurrent.futures.FIRST_COMPLETED)
+                export_snapshot(a.output,selected,models)
+                if time.monotonic()>=deadline and active:
+                    print('Deadline reached; stopping issuance of new requests.',flush=True)
+                    concurrent.futures.wait(active,timeout=a.timeout+40)
+                    break
+            for f in futures:
+                if f.done():print('GPU lane:',f.result(),flush=True)
+    finally:
+        coverage=export_snapshot(a.output,selected,models)
+    print('FINAL COVERAGE:',coverage,flush=True)
+    print('Results folder:',a.output,flush=True)
+
+if __name__=='__main__':main()

@@ -1,0 +1,10 @@
+﻿run_id,job_id,nara_version,disposition,pool_count,order_count,compute_status,db_articles,closed_articles,common_valid_articles,articles_with_valid_outputs,raw_terminal_tasks,terminal_tasks,valid_tasks,nonterminal_tasks,quarantined_terminal_tasks,saved_attempts,issues
+315807,315807,2.4,recovered,5982,300,compute_finished_partial,300,192,5,192,1536,1536,894,864,,5947,[]
+315844,315844,2.4,recovered,5990,300,compute_finished_partial,300,210,13,210,1680,1680,1003,720,,6515,[]
+316033,316033,2.4,recovered,6000,300,compute_finished_partial,300,204,5,204,1632,1632,955,768,,6110,[]
+316177,316177,2.4,recovered,5999,300,compute_finished_partial,300,234,13,234,1872,1872,1195,528,,6295,[]
+316535_w01,316535,2.5,recovered,5997,600,claim_annotation,600,300,17,305,2416,2416,1507,2384,,7545,[]
+316535_w02,316535,2.5,recovered,5999,600,claim_annotation,600,276,11,277,2211,2211,1321,2589,,6984,[]
+316535_w03,316535,2.5,recovered,5998,600,claim_annotation,600,276,16,278,2216,2216,1323,2584,,7327,[]
+316549_w01,316549,2.5,recovered,6000,600,claim_annotation,600,270,17,272,2171,2171,1384,2629,,6425,[]
+316549_w02,316549,2.5,recovered,5999,600,claim_annotation,600,264,24,270,2128,2128,1319,2672,,6621,[]
