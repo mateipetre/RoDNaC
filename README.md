@@ -1,14 +1,40 @@
-# RoDNaC â€” Romanian Disinformation Narratives Corpus
+# RoDNaC - Romanian Disinformation Narratives Corpus
 
-Companion to *RoDNaC: A Large-Scale Corpus and LLM-Assisted Annotation Pipeline for Exploring Romanian Disinformation* (2026), Alexandru-PetruÈ› Matei and È˜tefan TrÄƒuÈ™an-Matu.
+Companion repository for the paper:
 
-## Release scope
-This staged release contains three human evaluation scripts in `reproducibility/scripts/` and 0 additional reviewed pipeline files. The full acquisition and annotation workflow, frozen configurations and prompts are planned for a subsequent extension unless explicitly present in this repository.
+**RoDNaC: A Large-Scale Corpus and LLM-Assisted Annotation Pipeline for Exploring Romanian Disinformation**
 
-The human evaluation scripts require the original restricted evaluation inputs to recompute individual-level metrics. These inputs are not included. Aggregate results are available in the [dataset repository](https://huggingface.co/datasets/petrematei/RoDNaC).
+Alexandru-Petruț Matei and Ștefan Trăușan-Matu, 2026.
+
+## Research resource
+
+- 4,873,633 raw web captures
+- 4,366,020 unique publications
+- 4,357,593 canonical texts
+- 92 source domains
+- 208,494 individual claim annotations
+- 154,470 audited deduplicated claim records
+- 200 human-evaluated annotation outputs
+
+## Planned release
+
+The repository is being prepared to include:
+
+- Corpus acquisition and preprocessing code.
+- Canonicalisation and deduplication procedures.
+- LLM-assisted annotation pipeline.
+- Annotation schemas, prompts and experimental configurations.
+- Human evaluation methodology and evaluation scripts.
+- Experimental results and manuscript reproducibility resources.
+
+## Dataset
+
+https://huggingface.co/datasets/petrematei/RoDNaC
 
 ## Licensing
-The intended licence for eligible original software is MIT; see the repository licence when confirmed and added. Third-party components retain their original terms. No rights to third-party articles are granted.
 
-## Responsible use
-Editorial source groups are not credibility judgements. Model labels do not establish factual truth.
+Original software is intended for release under the MIT License. Third-party components retain their original licences.
+
+## Release status
+
+The research resource is currently being prepared for distribution. Additional files will be made available following verification of redistribution rights and institutional requirements.
